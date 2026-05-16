@@ -38,6 +38,7 @@
 		AE0F98696E394E8F87ACD077 /* SnapLauncherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6326E6F81BC57304576D7C9D /* SnapLauncherApp.swift */; };
 		B49CF18DAFC9790E83B4D8D0 /* LaunchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C426D7ACDF9D589FE0FF18A7 /* LaunchService.swift */; };
 		B7376EF0B52DFE1B39A015AE /* CommandInfererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F976555330C46E25460FC279 /* CommandInfererTests.swift */; };
+		BD0E3CCBEAD012BC9439F010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EDDB79A01BA6241E82A18B63 /* Assets.xcassets */; };
 		C3E3C6501E32876D8292D071 /* ProjectStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9C35D55803691F553221DA /* ProjectStoreTests.swift */; };
 		C52CDED62D8104A9C8C857F4 /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204EA76F4447DED1461E16E5 /* Project.swift */; };
 		C5A643E4CC27CEC445BBF409 /* PortSniffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C29B3EC5F62D710BF01416 /* PortSniffer.swift */; };
@@ -77,6 +78,7 @@
 		DE9C35D55803691F553221DA /* ProjectStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStoreTests.swift; sourceTree = "<group>"; };
 		E180C9CE17A286CB0E436E54 /* PortReclaimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortReclaimer.swift; sourceTree = "<group>"; };
 		E62D0748E544629B9033D470 /* PIDRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PIDRegistry.swift; sourceTree = "<group>"; };
+		EDDB79A01BA6241E82A18B63 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F0C29B3EC5F62D710BF01416 /* PortSniffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortSniffer.swift; sourceTree = "<group>"; };
 		F976555330C46E25460FC279 /* CommandInfererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandInfererTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -85,6 +87,7 @@
 		0574439AA51CB5F62A2A2672 /* SnapLauncher */ = {
 			isa = PBXGroup;
 			children = (
+				EDDB79A01BA6241E82A18B63 /* Assets.xcassets */,
 				6326E6F81BC57304576D7C9D /* SnapLauncherApp.swift */,
 				283266D86F38D53BD2B8938E /* Models */,
 				A71EF521579E997501B035AA /* Services */,
@@ -188,6 +191,7 @@
 			buildConfigurationList = 3AB73ECA4C7A85CB9FCCF569 /* Build configuration list for PBXNativeTarget "SnapLauncher" */;
 			buildPhases = (
 				995A958E3D5CB9F295101640 /* Sources */,
+				B4F8570F503ACBD2B5869B4B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -250,6 +254,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B4F8570F503ACBD2B5869B4B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD0E3CCBEAD012BC9439F010 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		995A958E3D5CB9F295101640 /* Sources */ = {
