@@ -8,3 +8,4 @@ xcuserdata/
 *.xcworkspace/xcuserdata/
 SnapLauncher.xcodeproj/xcuserdata/
 SnapLauncher.xcodeproj/project.xcworkspace/xcuserdata/
+dist/
