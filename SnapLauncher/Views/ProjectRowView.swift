@@ -48,6 +48,13 @@ struct ProjectRowView: View {
                 NSWorkspace.shared.activateFileViewerSelecting([project.path])
             }
             Divider()
+            Button("用 Claude Code 打开") {
+                AIAgentLauncher.launch(agent: .claude, project: project)
+            }
+            Button("用 Codex 打开") {
+                AIAgentLauncher.launch(agent: .codex, project: project)
+            }
+            Divider()
             Button("移除", role: .destructive) {
                 Task { @MainActor in
                     await LaunchService.stopProject(project)

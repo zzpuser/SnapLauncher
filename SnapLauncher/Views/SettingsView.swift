@@ -21,6 +21,7 @@ private struct GeneralSettingsView: View {
     @State private var loginItemNeedsApproval: Bool = LoginItemService.needsApproval
     @State private var loginItemError: String?
     @State private var isApplying: Bool = false
+    @State private var preferredTerminal: PreferredTerminal = PreferredTerminalStore.current
 
     var body: some View {
         Form {
@@ -60,6 +61,27 @@ private struct GeneralSettingsView: View {
                 }
             } header: {
                 Text("启动").font(.headline)
+            }
+
+            Section {
+                Picker(selection: $preferredTerminal) {
+                    ForEach(PreferredTerminal.allCases, id: \.self) { t in
+                        Text(t.isInstalled ? t.displayName : "\(t.displayName)（未安装）")
+                            .tag(t)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("默认终端 App")
+                        Text("「用 Claude Code / Codex 打开」时调起这里选中的终端")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .onChange(of: preferredTerminal) { _, new in
+                    PreferredTerminalStore.current = new
+                }
+            } header: {
+                Text("AI Agent").font(.headline)
             }
 
             Section {

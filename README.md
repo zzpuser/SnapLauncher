@@ -14,13 +14,14 @@ macOS 菜单栏的 vibecoding web 项目快速启动器。
 - 🌐 **自动开浏览器**：从日志正则抓 `http://localhost:xxxx`
 - 🛠️ **端口冲突体检**：lsof + 弹窗征询，Next.js `.next/dev/lock` 自动清理
 - 🌈 **日志窗带 ANSI 渲染**：⌘A 全选 / ⌘C 复制 / ⌘F 搜索 / 一键导出
+- 🤖 **AI Agent 快捷启动**：项目右键「用 Claude Code / Codex 打开」→ 调外部终端（Terminal.app / Ghostty / iTerm2）
 - 🔐 **进程组管理**：SIGTERM 优雅退出 + 8s 兜底 SIGKILL
 - 🇨🇳 **完整中文 UI**
 - 🚀 **开机自启**（SMAppService）
 
 ## 安装
 
-[Releases](../../releases) 下载 `SnapLauncher-0.1.0.dmg`，双击挂载后把 SnapLauncher 拖到 Applications 文件夹。
+[Releases](../../releases) 下载最新的 `SnapLauncher-x.y.z.dmg`，双击挂载后把 SnapLauncher 拖到 Applications 文件夹。
 
 > 首次启动如被 Gatekeeper 拦截：右键 → 打开（应用为 ad-hoc 签名，未购买 Developer ID）。
 

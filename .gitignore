@@ -3,6 +3,7 @@
 DerivedData/
 .build/
 build/
+build-release/
 *.xcuserstate
 xcuserdata/
 *.xcworkspace/xcuserdata/
