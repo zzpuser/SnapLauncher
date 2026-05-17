@@ -17,7 +17,10 @@ struct SettingsView: View {
 
 private struct GeneralSettingsView: View {
     @State private var loginItemEnabled: Bool = LoginItemService.isEnabled
+    @State private var loginItemStatus: String = LoginItemService.statusDescription
+    @State private var loginItemNeedsApproval: Bool = LoginItemService.needsApproval
     @State private var loginItemError: String?
+    @State private var isApplying: Bool = false
 
     var body: some View {
         Form {
@@ -30,18 +33,25 @@ private struct GeneralSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .disabled(isApplying)
                 .onChange(of: loginItemEnabled) { _, new in
-                    do {
-                        try LoginItemService.setEnabled(new)
-                        loginItemError = nil
-                    } catch {
-                        loginItemError = error.localizedDescription
-                        loginItemEnabled = LoginItemService.isEnabled
-                    }
+                    applyLoginItemChange(to: new)
                 }
                 LabeledContent("当前状态") {
-                    Text(LoginItemService.statusDescription)
+                    Text(loginItemStatus)
                         .foregroundStyle(.secondary)
+                }
+                if loginItemNeedsApproval {
+                    HStack(spacing: 6) {
+                        Label("macOS 需要你在系统设置中确认", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("打开登录项设置") {
+                            LoginItemService.openLoginItemsPreferences()
+                        }
+                        .controlSize(.small)
+                    }
                 }
                 if let loginItemError {
                     Label(loginItemError, systemImage: "exclamationmark.triangle")
@@ -65,6 +75,7 @@ private struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .background(onAppearAndForegroundRefresh)
     }
 
     private func infoRow(systemImage: String, title: String, detail: String) -> some View {
@@ -82,6 +93,42 @@ private struct GeneralSettingsView: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 2)
+    }
+
+    private func applyLoginItemChange(to desired: Bool) {
+        guard !isApplying else { return }
+        isApplying = true
+        do {
+            try LoginItemService.setEnabled(desired)
+            loginItemError = nil
+        } catch {
+            loginItemError = error.localizedDescription
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            refreshLoginItemState()
+            isApplying = false
+        }
+    }
+
+    private func refreshLoginItemState() {
+        loginItemStatus = LoginItemService.statusDescription
+        loginItemNeedsApproval = LoginItemService.needsApproval
+        let actual = LoginItemService.isEnabled
+        if loginItemEnabled != actual {
+            loginItemEnabled = actual
+        }
+    }
+}
+
+private extension GeneralSettingsView {
+    var onAppearAndForegroundRefresh: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onAppear { refreshLoginItemState() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                refreshLoginItemState()
+            }
     }
 }
 
