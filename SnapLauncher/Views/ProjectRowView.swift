@@ -67,6 +67,11 @@ struct ProjectRowView: View {
     @ViewBuilder
     private var controls: some View {
         HStack(spacing: 4) {
+            if let port = status.port, let url = URL(string: "http://localhost:\(port)") {
+                button(systemName: "safari", tooltip: "打开 http://localhost:\(port)") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
             if status.isActive {
                 button(systemName: "stop.fill", tooltip: "停止") {
                     Task { await LaunchService.stopProject(project) }
@@ -74,11 +79,6 @@ struct ProjectRowView: View {
             } else {
                 button(systemName: "play.fill", tooltip: "启动") {
                     LaunchService.startProject(project)
-                }
-            }
-            if let port = status.port, let url = URL(string: "http://localhost:\(port)") {
-                button(systemName: "safari", tooltip: "打开 http://localhost:\(port)") {
-                    NSWorkspace.shared.open(url)
                 }
             }
         }
