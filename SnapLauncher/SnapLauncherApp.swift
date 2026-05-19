@@ -123,6 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
 
         dismissAutoOpenedScenes()
+
+        RuntimeRecovery.recoverOnLaunch()
     }
 
     private func dismissAutoOpenedScenes() {

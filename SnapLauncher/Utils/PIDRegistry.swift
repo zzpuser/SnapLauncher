@@ -4,6 +4,7 @@ struct PIDRecord: Codable {
     let projectID: UUID
     let pid: Int32
     let startedAt: Date
+    var port: Int?
 }
 
 @MainActor
@@ -23,7 +24,7 @@ final class PIDRegistry {
     }
 
     func record(pid: Int32, for projectID: UUID) {
-        records[projectID] = PIDRecord(projectID: projectID, pid: pid, startedAt: Date())
+        records[projectID] = PIDRecord(projectID: projectID, pid: pid, startedAt: Date(), port: nil)
         save()
     }
 
@@ -34,6 +35,13 @@ final class PIDRegistry {
 
     func recordedPID(for projectID: UUID) -> Int32? {
         records[projectID]?.pid
+    }
+
+    func updatePort(_ port: Int, for projectID: UUID) {
+        guard var rec = records[projectID] else { return }
+        rec.port = port
+        records[projectID] = rec
+        save()
     }
 
     func allRecords() -> [PIDRecord] { Array(records.values) }

@@ -15,6 +15,13 @@ final class ProcessRunner {
         self.project = project
     }
 
+    /// 用于 App 启动时恢复上次的孤儿进程：只持有 pid + 已知 port，没有 Process / Pipe。
+    init(externalProject project: Project, pid: Int32, port: Int?) {
+        self.project = project
+        self.pid = pid
+        self.foundPort = port
+    }
+
     func start(command: String) throws {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: ShellEnv.shellPath)
@@ -85,18 +92,36 @@ final class ProcessRunner {
     }
 
     func stop(grace: TimeInterval = 8.0) async {
-        guard let proc = process, proc.isRunning else { return }
         let pgid = pid
-        RuntimeStore.shared.appendMeta("发送 SIGTERM → \(pgid)", for: project.id)
-        ProcessUtility.terminateGroup(pid: pgid, signal: SIGTERM)
-
-        let deadline = Date().addingTimeInterval(grace)
-        while proc.isRunning && Date() < deadline {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-        if proc.isRunning {
-            RuntimeStore.shared.appendMeta("发送 SIGKILL → \(pgid)", for: project.id)
-            ProcessUtility.terminateGroup(pid: pgid, signal: SIGKILL)
+        if let proc = process {
+            guard proc.isRunning else { return }
+            RuntimeStore.shared.appendMeta("发送 SIGTERM → \(pgid)", for: project.id)
+            ProcessUtility.terminateGroup(pid: pgid, signal: SIGTERM)
+            let deadline = Date().addingTimeInterval(grace)
+            while proc.isRunning && Date() < deadline {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            if proc.isRunning {
+                RuntimeStore.shared.appendMeta("发送 SIGKILL → \(pgid)", for: project.id)
+                ProcessUtility.terminateGroup(pid: pgid, signal: SIGKILL)
+            }
+        } else {
+            // External runner：无 Process 对象，靠 kill -0 轮询
+            guard pgid > 0, ProcessUtility.isAlive(pid: pgid) else {
+                PIDRegistry.shared.clear(projectID: project.id)
+                return
+            }
+            RuntimeStore.shared.appendMeta("发送 SIGTERM → \(pgid)（外部进程）", for: project.id)
+            ProcessUtility.terminateGroup(pid: pgid, signal: SIGTERM)
+            let deadline = Date().addingTimeInterval(grace)
+            while ProcessUtility.isAlive(pid: pgid) && Date() < deadline {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            if ProcessUtility.isAlive(pid: pgid) {
+                RuntimeStore.shared.appendMeta("发送 SIGKILL → \(pgid)（外部进程）", for: project.id)
+                ProcessUtility.terminateGroup(pid: pgid, signal: SIGKILL)
+            }
+            PIDRegistry.shared.clear(projectID: project.id)
         }
     }
 
@@ -106,6 +131,7 @@ final class ProcessRunner {
         foundPort = port
         RuntimeStore.shared.setStatus(.running(port: port), for: projectID)
         RuntimeStore.shared.appendMeta("识别到端口 \(port)", for: projectID)
+        PIDRegistry.shared.updatePort(port, for: projectID)
         if autoOpen, let url = URL(string: "http://localhost:\(port)") {
             NSWorkspace.shared.open(url)
         }
