@@ -44,14 +44,28 @@ enum TerminalLauncher {
     // MARK: - iTerm2
 
     private static func openITerm2(script combined: String) throws {
-        let escaped = appleScriptEscape(combined)
-        let source = """
+        try runAppleScript(iTermAppleScriptSource(combined: combined))
+    }
+
+    /// 把 combined 命令包成 `/bin/zsh -ilc '<combined>'` 这样一条完整的 shell 命令。
+    /// 用单引号（singleQuoted）在 shell 层做安全包裹，避免 combined 里的 "、$、`、\ 等
+    /// 字符被 zsh -ilc 的双引号上下文二次解析（变量展开 / 命令替换）。
+    static func iTermShellCommand(_ combined: String) -> String {
+        "/bin/zsh -ilc " + singleQuoted(combined)
+    }
+
+    /// 生成打开 iTerm2 的完整 AppleScript 源码。
+    /// shellCommand 本身只含单引号，作为 AppleScript 字符串字面量嵌入时只需再做一层
+    /// appleScriptEscape（转义反斜杠和双引号），不再需要额外手写的 \" 包裹。
+    static func iTermAppleScriptSource(combined: String) -> String {
+        let shellCommand = iTermShellCommand(combined)
+        let escaped = appleScriptEscape(shellCommand)
+        return """
         tell application "iTerm"
             activate
-            create window with default profile command "/bin/zsh -ilc \\"\(escaped)\\""
+            create window with default profile command "\(escaped)"
         end tell
         """
-        try runAppleScript(source)
     }
 
     // MARK: - Ghostty

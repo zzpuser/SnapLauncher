@@ -140,10 +140,7 @@ struct AddProjectView: View {
     private func applyPath(_ url: URL) {
         path = url
         if name.isEmpty { name = Project.displayName(for: url) }
-        let inferer = CommandInferer()
-        let result = inferer.infer(at: url)
-        inferred = result
-        if command.isEmpty { command = result.command }
+        inferCommand(at: url)
     }
 
     private func hydrate() {
@@ -156,10 +153,22 @@ struct AddProjectView: View {
             envFile = project.envFile ?? ""
             manualPort = project.manualPort.map(String.init) ?? ""
             autoOpen = project.autoOpenBrowser
-            inferred = CommandInferer().infer(at: project.path)
-            if command.isEmpty { command = inferred?.command ?? "" }
+            inferCommand(at: project.path)
         } else if let initialPath {
             applyPath(initialPath)
+        }
+    }
+
+    /// 命令识别涉及 CLI 探测（可能同步 spawn shell 加载 .zshrc），放到后台执行避免卡 UI。
+    private func inferCommand(at url: URL) {
+        Task.detached(priority: .userInitiated) {
+            let result = CommandInferer().infer(at: url)
+            await MainActor.run {
+                // 用户可能已切换到其他目录，过期结果直接丢弃。
+                guard path == url else { return }
+                inferred = result
+                if command.isEmpty { command = result.command }
+            }
         }
     }
 

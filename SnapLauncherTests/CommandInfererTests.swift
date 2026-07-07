@@ -1,6 +1,155 @@
 import XCTest
 
 final class CommandInfererTests: XCTestCase {
+    func testExecutableBinDevHasHighestPriority() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/dev-entry")
+        fs.add(at: root.appendingPathComponent("bin/dev"), text: "#!/bin/zsh\n", executable: true)
+        fs.add(at: root.appendingPathComponent("process-compose.yaml"), text: "version: \"0.5\"\n")
+        fs.add(at: root.appendingPathComponent("package.json"), json: [
+            "scripts": ["dev": "next dev"],
+            "dependencies": ["next": "14.0.0"]
+        ])
+
+        let inferred = CommandInferer(
+            fileSystem: fs,
+            toolPresence: MockToolPresence(installed: ["process-compose"])
+        ).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "bin/dev")
+        XCTAssertEqual(inferred.kind, .devScript)
+    }
+
+    func testNonExecutableBinDevWithoutShebangFallsBackToSh() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/dev-entry")
+        fs.add(at: root.appendingPathComponent("bin/dev"), text: "echo dev\n")
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "/bin/sh bin/dev")
+        XCTAssertEqual(inferred.kind, .devScript)
+        XCTAssertTrue(inferred.notes.contains(where: { $0.contains("不可执行") }))
+        XCTAssertTrue(inferred.notes.contains(where: { $0.contains("chmod +x") }))
+    }
+
+    func testNonExecutableBinDevWithEnvShebangUsesInterpreterName() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/dev-env")
+        fs.add(at: root.appendingPathComponent("bin/dev"), text: "#!/usr/bin/env bash\necho dev\n")
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "bash bin/dev")
+        XCTAssertEqual(inferred.kind, .devScript)
+    }
+
+    func testNonExecutableBinDevWithAbsoluteShebangUsesFullPath() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/dev-abs")
+        fs.add(at: root.appendingPathComponent("bin/dev"), text: "#!/bin/bash\necho dev\n")
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "/bin/bash bin/dev")
+        XCTAssertEqual(inferred.kind, .devScript)
+    }
+
+    func testNonExecutableBinDevWithMalformedShebangFallsBackToSh() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/dev-bad")
+        fs.add(at: root.appendingPathComponent("bin/dev"), text: "#!\necho dev\n")
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "/bin/sh bin/dev")
+        XCTAssertEqual(inferred.kind, .devScript)
+    }
+
+    func testProcessComposeHasPriorityOverProcfileAndPackage() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/pc")
+        fs.add(at: root.appendingPathComponent("process-compose.yaml"), text: "version: \"0.5\"\n")
+        fs.add(at: root.appendingPathComponent("Procfile.dev"), text: "web: pnpm dev\n")
+        fs.add(at: root.appendingPathComponent("package.json"), json: [
+            "scripts": ["dev": "next dev"],
+            "dependencies": ["next": "14.0.0"]
+        ])
+
+        let inferred = CommandInferer(
+            fileSystem: fs,
+            toolPresence: MockToolPresence(installed: ["process-compose", "overmind"])
+        ).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "process-compose -f process-compose.yaml up")
+        XCTAssertEqual(inferred.kind, .processCompose)
+    }
+
+    func testProcessComposeYmlUsesExplicitFile() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/pc-yml")
+        fs.add(at: root.appendingPathComponent("process-compose.yml"), text: "version: \"0.5\"\n")
+
+        let inferred = CommandInferer(
+            fileSystem: fs,
+            toolPresence: MockToolPresence(installed: ["process-compose"])
+        ).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "process-compose -f process-compose.yml up")
+        XCTAssertEqual(inferred.kind, .processCompose)
+    }
+
+    func testMissingProcessComposeDoesNotFallBackToOtherFrameworks() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/pc-missing")
+        fs.add(at: root.appendingPathComponent("process-compose.yaml"), text: "version: \"0.5\"\n")
+        fs.add(at: root.appendingPathComponent("package.json"), json: [
+            "scripts": ["dev": "next dev"],
+            "dependencies": ["next": "14.0.0"]
+        ])
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "")
+        XCTAssertEqual(inferred.kind, .processCompose)
+        XCTAssertTrue(inferred.notes.contains(where: { $0.contains("brew install process-compose") }))
+    }
+
+    func testProcfileDevHasPriorityOverProcfileAndPackage() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/procfile")
+        fs.add(at: root.appendingPathComponent("Procfile"), text: "web: npm start\n")
+        fs.add(at: root.appendingPathComponent("Procfile.dev"), text: "web: pnpm dev\n")
+        fs.add(at: root.appendingPathComponent("package.json"), json: [
+            "scripts": ["dev": "next dev"],
+            "dependencies": ["next": "14.0.0"]
+        ])
+
+        let inferred = CommandInferer(
+            fileSystem: fs,
+            toolPresence: MockToolPresence(installed: ["overmind"])
+        ).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "overmind start -f Procfile.dev -N")
+        XCTAssertEqual(inferred.kind, .procfile)
+    }
+
+    func testMissingOvermindDoesNotFallBackToPackage() {
+        let fs = MockFS()
+        let root = URL(fileURLWithPath: "/procfile-missing")
+        fs.add(at: root.appendingPathComponent("Procfile"), text: "web: pnpm dev\n")
+        fs.add(at: root.appendingPathComponent("package.json"), json: [
+            "scripts": ["dev": "next dev"],
+            "dependencies": ["next": "14.0.0"]
+        ])
+
+        let inferred = CommandInferer(fileSystem: fs, toolPresence: MockToolPresence()).infer(at: root)
+
+        XCTAssertEqual(inferred.command, "")
+        XCTAssertEqual(inferred.kind, .procfile)
+        XCTAssertTrue(inferred.notes.contains(where: { $0.contains("brew install overmind") }))
+    }
+
     func testNextJSWithPnpmLock() {
         let fs = MockFS()
         let root = URL(fileURLWithPath: "/proj")
@@ -159,11 +308,13 @@ final class CommandInfererTests: XCTestCase {
     }
 }
 
-final class MockFS: FileSystemReader {
+final class MockFS: FileSystemReader, @unchecked Sendable {
     private var files: [URL: Data] = [:]
+    private var executableFiles: Set<URL> = []
 
-    func add(at url: URL, text: String) {
+    func add(at url: URL, text: String, executable: Bool = false) {
         files[url] = text.data(using: .utf8) ?? Data()
+        if executable { executableFiles.insert(url) }
     }
 
     func add(at url: URL, json: Any) {
@@ -174,7 +325,19 @@ final class MockFS: FileSystemReader {
         files[url] != nil
     }
 
+    func isExecutableFile(at url: URL) -> Bool {
+        executableFiles.contains(url)
+    }
+
     func read(at url: URL) -> Data? {
         files[url]
+    }
+}
+
+struct MockToolPresence: ToolPresenceChecking {
+    var installed: Set<String> = []
+
+    func isInstalled(_ binary: String) -> Bool {
+        installed.contains(binary)
     }
 }

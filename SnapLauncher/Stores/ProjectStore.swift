@@ -1,11 +1,13 @@
 import Foundation
 import Observation
+import os
 
 @MainActor
 @Observable
 final class ProjectStore {
     static let shared = ProjectStore()
 
+    private static let logger = Logger(subsystem: "SnapLauncher", category: "ProjectStore")
     private(set) var projects: [Project] = []
     private let storeURL: URL
 
@@ -54,18 +56,25 @@ final class ProjectStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: storeURL) else { return }
-        let decoder = JSONDecoder()
-        if let arr = try? decoder.decode([Project].self, from: data) {
+        do {
+            let data = try Data(contentsOf: storeURL)
+            let arr = try JSONDecoder().decode([Project].self, from: data)
             projects = arr.sorted { $0.sortOrder < $1.sortOrder }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // 首次启动尚无文件，属正常情况。
+        } catch {
+            Self.logger.error("ProjectStore 读取失败：\(error.localizedDescription, privacy: .public)")
         }
     }
 
     private func save() {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? encoder.encode(projects) {
-            try? data.write(to: storeURL, options: .atomic)
+        do {
+            let data = try encoder.encode(projects)
+            try data.write(to: storeURL, options: .atomic)
+        } catch {
+            Self.logger.error("ProjectStore 写入失败：\(error.localizedDescription, privacy: .public)")
         }
     }
 }

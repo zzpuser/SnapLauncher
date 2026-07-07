@@ -1,6 +1,9 @@
 import Foundation
 
 enum ProjectKind: String, Sendable {
+    case devScript = "Dev Script"
+    case processCompose = "Process Compose"
+    case procfile = "Procfile"
     case node = "Node.js"
     case nextjs = "Next.js"
     case vite = "Vite"
@@ -26,12 +29,27 @@ struct InferredCommand: Equatable, Sendable {
 
 struct CommandInferer {
     let fileSystem: any FileSystemReader
+    let toolPresence: any ToolPresenceChecking
 
-    init(fileSystem: any FileSystemReader = FileManagerReader()) {
+    init(
+        fileSystem: any FileSystemReader = FileManagerReader(),
+        toolPresence: any ToolPresenceChecking = ShellToolPresence.shared
+    ) {
         self.fileSystem = fileSystem
+        self.toolPresence = toolPresence
     }
 
     func infer(at projectURL: URL) -> InferredCommand {
+        if let devScript = inferDevScript(at: projectURL) {
+            return devScript
+        }
+        if let processCompose = inferProcessCompose(at: projectURL) {
+            return processCompose
+        }
+        if let procfile = inferProcfile(at: projectURL) {
+            return procfile
+        }
+
         let pkgJSON = projectURL.appendingPathComponent("package.json")
         let hasPackage = fileSystem.fileExists(at: pkgJSON)
         let hasBunSignals = fileSystem.fileExists(at: projectURL.appendingPathComponent("bun.lock"))
@@ -76,7 +94,87 @@ struct CommandInferer {
         return InferredCommand(
             command: "",
             kind: .unknown,
-            notes: ["未检测到 package.json / pyproject.toml / requirements.txt / deno.json / go.mod / docker-compose — 请手动设置启动命令。"]
+            notes: ["未检测到 bin/dev / process-compose.yaml / Procfile / package.json / pyproject.toml / requirements.txt / deno.json / go.mod / docker-compose — 请手动设置启动命令。"]
+        )
+    }
+
+    private func inferDevScript(at projectURL: URL) -> InferredCommand? {
+        let scriptURL = projectURL.appendingPathComponent("bin/dev")
+        guard fileSystem.fileExists(at: scriptURL) else { return nil }
+        if fileSystem.isExecutableFile(at: scriptURL) {
+            return InferredCommand(command: "bin/dev", kind: .devScript, notes: [])
+        }
+        let interpreter = shebangInterpreter(at: scriptURL)
+        return InferredCommand(
+            command: "\(interpreter) bin/dev",
+            kind: .devScript,
+            notes: [
+                "检测到 bin/dev，但文件不可执行；将通过 \(interpreter) bin/dev 启动。",
+                "建议执行 `chmod +x bin/dev` 使其可直接运行。"
+            ]
+        )
+    }
+
+    /// 读取 bin/dev 首行 shebang，解析出解释器命令；无 shebang 或解析失败则退回 /bin/sh。
+    private func shebangInterpreter(at scriptURL: URL) -> String {
+        guard let data = fileSystem.read(at: scriptURL),
+              let text = String(data: data, encoding: .utf8) else {
+            return "/bin/sh"
+        }
+        guard let firstLine = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first,
+              firstLine.hasPrefix("#!") else {
+            return "/bin/sh"
+        }
+        let shebang = firstLine.dropFirst(2).trimmingCharacters(in: .whitespaces)
+        let parts = shebang.split(separator: " ").map(String.init)
+        guard let first = parts.first, !first.isEmpty else { return "/bin/sh" }
+
+        if first.hasSuffix("/env"), parts.count > 1 {
+            return parts[1]
+        }
+        return first
+    }
+
+    private func inferProcessCompose(at projectURL: URL) -> InferredCommand? {
+        let candidates = ["process-compose.yaml", "process-compose.yml"]
+        guard let file = candidates.first(where: {
+            fileSystem.fileExists(at: projectURL.appendingPathComponent($0))
+        }) else {
+            return nil
+        }
+        guard toolPresence.isInstalled("process-compose") else {
+            return InferredCommand(
+                command: "",
+                kind: .processCompose,
+                notes: ["检测到 \(file)，但未找到 process-compose。请先执行 `brew install process-compose`，或手动设置启动命令。"]
+            )
+        }
+        let command = "process-compose -f \(file) up"
+        return InferredCommand(
+            command: command,
+            kind: .processCompose,
+            notes: ["检测到 \(file)，由 Process Compose 编排多服务。"]
+        )
+    }
+
+    private func inferProcfile(at projectURL: URL) -> InferredCommand? {
+        let candidates = ["Procfile.dev", "Procfile"]
+        guard let file = candidates.first(where: {
+            fileSystem.fileExists(at: projectURL.appendingPathComponent($0))
+        }) else {
+            return nil
+        }
+        guard toolPresence.isInstalled("overmind") else {
+            return InferredCommand(
+                command: "",
+                kind: .procfile,
+                notes: ["检测到 \(file)，但未找到 overmind。请先执行 `brew install overmind`，或手动设置启动命令。"]
+            )
+        }
+        return InferredCommand(
+            command: "overmind start -f \(file) -N",
+            kind: .procfile,
+            notes: ["检测到 \(file)，由 Overmind 编排多进程。"]
         )
     }
 
@@ -296,6 +394,7 @@ struct CommandInferer {
 
 protocol FileSystemReader: Sendable {
     func fileExists(at url: URL) -> Bool
+    func isExecutableFile(at url: URL) -> Bool
     func read(at url: URL) -> Data?
 }
 
@@ -303,7 +402,50 @@ struct FileManagerReader: FileSystemReader {
     func fileExists(at url: URL) -> Bool {
         FileManager.default.fileExists(atPath: url.path)
     }
+    func isExecutableFile(at url: URL) -> Bool {
+        FileManager.default.isExecutableFile(atPath: url.path)
+    }
     func read(at url: URL) -> Data? {
         try? Data(contentsOf: url)
+    }
+}
+
+protocol ToolPresenceChecking: Sendable {
+    func isInstalled(_ binary: String) -> Bool
+}
+
+/// 检查 CLI 是否在用户登录 shell PATH 中。结果按 binary 名缓存，App 生命周期内有效。
+final class ShellToolPresence: ToolPresenceChecking, @unchecked Sendable {
+    static let shared = ShellToolPresence()
+
+    private let queue = DispatchQueue(label: "snaplauncher.shelltoolpresence")
+    private var cache: [String: Bool] = [:]
+
+    func isInstalled(_ binary: String) -> Bool {
+        if let cached = queue.sync(execute: { cache[binary] }) {
+            return cached
+        }
+        let installed = probe(binary)
+        queue.sync { cache[binary] = installed }
+        return installed
+    }
+
+    func invalidate() {
+        queue.sync { cache.removeAll() }
+    }
+
+    private func probe(_ binary: String) -> Bool {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: ShellEnv.shellPath)
+        task.arguments = ["-ilc", "command -v \(binary) >/dev/null 2>&1"]
+        task.standardOutput = Pipe()
+        task.standardError = Pipe()
+        do {
+            try task.run()
+            task.waitUntilExit()
+            return task.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 }

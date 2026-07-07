@@ -5,12 +5,13 @@ enum ProjectStatus: Equatable, Sendable {
     case stopped
     case starting
     case running(port: Int?)
+    case stopping
     case failed(reason: String)
 
     var isActive: Bool {
         switch self {
         case .stopped, .failed: return false
-        case .starting, .running: return true
+        case .starting, .running, .stopping: return true
         }
     }
 
@@ -25,6 +26,7 @@ enum ProjectStatus: Equatable, Sendable {
         case .starting: return "启动中…"
         case .running(let port?): return "运行中 :\(port)"
         case .running(nil): return "运行中"
+        case .stopping: return "停止中…"
         case .failed(let reason): return "失败：\(reason)"
         }
     }
@@ -34,6 +36,7 @@ enum ProjectStatus: Equatable, Sendable {
         case .stopped: return .secondary
         case .starting: return .yellow
         case .running: return .green
+        case .stopping: return .orange
         case .failed: return .red
         }
     }

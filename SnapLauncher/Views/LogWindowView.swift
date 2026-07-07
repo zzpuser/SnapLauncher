@@ -50,12 +50,13 @@ struct LogWindowView: View {
             } label: {
                 Image(systemName: status.isActive ? "stop.fill" : "play.fill")
             }
+            .disabled(status == .stopping)
             Button {
                 Task { await LaunchService.restartProject(project) }
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .disabled(!status.isActive)
+            .disabled(!status.isActive || status == .stopping)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

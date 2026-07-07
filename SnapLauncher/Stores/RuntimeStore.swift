@@ -82,7 +82,7 @@ final class RuntimeStore {
     }
 
     private func splitLines(_ raw: String) -> [String] {
-        raw.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" })
+        raw.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" })
             .map(String.init)
             .filter { !$0.isEmpty }
     }

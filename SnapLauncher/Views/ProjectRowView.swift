@@ -43,6 +43,7 @@ struct ProjectRowView: View {
                 Button("重启") {
                     Task { await LaunchService.restartProject(project) }
                 }
+                .disabled(status == .stopping)
             }
             Button("在访达中显示") {
                 NSWorkspace.shared.activateFileViewerSelecting([project.path])
@@ -76,6 +77,7 @@ struct ProjectRowView: View {
                 button(systemName: "stop.fill", tooltip: "停止") {
                     Task { await LaunchService.stopProject(project) }
                 }
+                .disabled(status == .stopping)
             } else {
                 button(systemName: "play.fill", tooltip: "启动") {
                     LaunchService.startProject(project)
