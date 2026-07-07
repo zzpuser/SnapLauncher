@@ -42,6 +42,7 @@
 		8EB7E155FFF0267BF1F72185 /* TerminalLauncherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C034F18CD23C2E8191293136 /* TerminalLauncherTests.swift */; };
 		8FF27A8704720C7CAEAFCAF8 /* ProcessRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD8A9AE123FA348649BBCB4 /* ProcessRunner.swift */; };
 		9651E49EB02464744F2B5C3A /* LoginItemService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64ACD47C8DB57922FFD6A6FA /* LoginItemService.swift */; };
+		97B5FEC031E97B85FC695D0F /* RuntimeStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0266EB909A87D714B288C223 /* RuntimeStoreTests.swift */; };
 		A2CE5EF4B55A284A6874993E /* PIDRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62D0748E544629B9033D470 /* PIDRegistry.swift */; };
 		AE0F98696E394E8F87ACD077 /* SnapLauncherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6326E6F81BC57304576D7C9D /* SnapLauncherApp.swift */; };
 		B49CF18DAFC9790E83B4D8D0 /* LaunchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C426D7ACDF9D589FE0FF18A7 /* LaunchService.swift */; };
@@ -70,6 +71,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0266EB909A87D714B288C223 /* RuntimeStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeStoreTests.swift; sourceTree = "<group>"; };
 		0D0B11C58893C0B4E6A151BE /* AddProjectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddProjectView.swift; sourceTree = "<group>"; };
 		13495F8F39445239A2B60728 /* AIAgentLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAgentLauncher.swift; sourceTree = "<group>"; };
 		1A4DF6DA17C58035DA60C3C1 /* PortSnifferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortSnifferTests.swift; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				6DA63B796EA9EA434FD713EA /* PortLookupTests.swift */,
 				1A4DF6DA17C58035DA60C3C1 /* PortSnifferTests.swift */,
 				DE9C35D55803691F553221DA /* ProjectStoreTests.swift */,
+				0266EB909A87D714B288C223 /* RuntimeStoreTests.swift */,
 				C034F18CD23C2E8191293136 /* TerminalLauncherTests.swift */,
 			);
 			path = SnapLauncherTests;
@@ -374,6 +377,7 @@
 				C3E3C6501E32876D8292D071 /* ProjectStoreTests.swift in Sources */,
 				2CBD1915D766C17A0A1714A6 /* RuntimeRecovery.swift in Sources */,
 				486AC4B09E124868EA358285 /* RuntimeStore.swift in Sources */,
+				97B5FEC031E97B85FC695D0F /* RuntimeStoreTests.swift in Sources */,
 				6FC08A824AAB72B414F86DD6 /* ShellEnv.swift in Sources */,
 				F701A8EA8878A39960EBFF49 /* TerminalLauncher.swift in Sources */,
 				8EB7E155FFF0267BF1F72185 /* TerminalLauncherTests.swift in Sources */,

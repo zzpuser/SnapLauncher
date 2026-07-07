@@ -10,10 +10,22 @@ final class RuntimeStore {
     private(set) var statuses: [Project.ID: ProjectStatus] = [:]
     private(set) var logs: [Project.ID: RingBuffer<LogLine>] = [:]
     private var runners: [Project.ID: ProcessRunner] = [:]
+    /// 各项目上次识别到的端口。持久化到 UserDefaults，App 重启后冷启动预检仍有候选端口。
     private var lastKnownPorts: [Project.ID: Int] = [:]
+    private let defaults: UserDefaults
+    private static let lastKnownPortsKey = "lastKnownPorts"
 
     private let logCapacity = 10_000
     private var nextLogID: UInt64 = 0
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let raw = defaults.dictionary(forKey: Self.lastKnownPortsKey) as? [String: Int] {
+            for (key, port) in raw {
+                if let id = UUID(uuidString: key) { lastKnownPorts[id] = port }
+            }
+        }
+    }
 
     var hasAnyRunning: Bool {
         statuses.values.contains { $0.isActive }
@@ -47,9 +59,21 @@ final class RuntimeStore {
 
     func setStatus(_ status: ProjectStatus, for projectID: Project.ID) {
         statuses[projectID] = status
-        if case .running(let port?) = status {
+        if case .running(let port?) = status, lastKnownPorts[projectID] != port {
             lastKnownPorts[projectID] = port
+            persistLastKnownPorts()
         }
+    }
+
+    /// 项目被移除时一并清掉端口记录，避免 UserDefaults 里残留。
+    func forgetLastKnownPort(for projectID: Project.ID) {
+        guard lastKnownPorts.removeValue(forKey: projectID) != nil else { return }
+        persistLastKnownPorts()
+    }
+
+    private func persistLastKnownPorts() {
+        let raw = Dictionary(uniqueKeysWithValues: lastKnownPorts.map { ($0.key.uuidString, $0.value) })
+        defaults.set(raw, forKey: Self.lastKnownPortsKey)
     }
 
     func resetLogs(for projectID: Project.ID) {

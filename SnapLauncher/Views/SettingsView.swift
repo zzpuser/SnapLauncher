@@ -225,6 +225,7 @@ private struct ProjectsSettingsView: View {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task { @MainActor in
             await LaunchService.stopProject(project)
+            runtime.forgetLastKnownPort(for: project.id)
             store.remove(project.id)
         }
     }

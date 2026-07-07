@@ -222,6 +222,7 @@ struct AddProjectView: View {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task { @MainActor in
             await LaunchService.stopProject(project)
+            RuntimeStore.shared.forgetLastKnownPort(for: project.id)
             store.remove(project.id)
             onClose()
         }

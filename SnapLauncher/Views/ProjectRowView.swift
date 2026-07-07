@@ -59,6 +59,7 @@ struct ProjectRowView: View {
             Button("移除", role: .destructive) {
                 Task { @MainActor in
                     await LaunchService.stopProject(project)
+                    runtime.forgetLastKnownPort(for: project.id)
                     store.remove(project.id)
                 }
             }
